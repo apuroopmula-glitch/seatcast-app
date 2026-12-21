@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Seatcast stub</title></head><body>
+<!-- Stand-in for the Seatcast page: same class names as web/static/app.js renders. -->
+<ul id="results"></ul>
+<ul id="ticket-list"></ul>
+<script>
+const UDC = "https://udc.vt.edu/irdata/data/courses/grades?dtmgr=";
+function render() {
+  document.getElementById("results").innerHTML = `
+    <li class="course-head"><span class="course-code">CS 2114</span><span class="course-title">Softw Des &amp; Data Structures</span><a class="udc-link" href="${UDC}cs2114">Grades on VT's UDC ↗</a>
+      <div class="grades-panel"><ul class="profs"><li>Jane Smith · <a id="rmp-head" href="https://www.ratemyprofessors.com/search/professors/1349?q=Smith" target="_blank" aria-label="See Jane Smith on Rate My Professors (opens in a new tab)">Rate My Professors ↗</a></li></ul></div></li>
+    <li class="row"><p class="row-head"><span class="row-crn num"><span class="sr-only">CRN </span>13488</span></p><div class="row-prof"><p>Prof. Jane Smith</p></div>
+      <div class="row-side"><a class="button outline" id="reg" href="https://hokiespa.vt.edu/">Register</a></div></li>
+    <li class="course-head"><span class="course-code">CMDA 2006</span><span class="course-title">Integrated Quant Sci</span><a class="udc-link" href="${UDC}cmda2006">Grades on VT's UDC ↗</a></li>
+    <li class="row"><p class="row-head"><span class="row-crn num"><span class="sr-only">CRN </span>13272</span></p><div class="row-prof"><p>Prof. Ann Lee · <a id="rmp-row" href="https://www.ratemyprofessors.com/search/professors/1349?q=Lee" target="_blank" aria-label="See Ann Lee on Rate My Professors (opens in a new tab)">Rate My Professors ↗</a></p></div></li>`;
+}
+function tickets(n) {
+  document.getElementById("ticket-list").innerHTML = n ? `<li class="ticket"><p class="ticket-number num"><span class="sr-only">CRN </span>13288</p><p class="ticket-course">MATH 1225</p><p class="ticket-title">Calculus Of A Single Variable</p></li>` : "";
+}
+render(); tickets(1);
+</script></body></html>

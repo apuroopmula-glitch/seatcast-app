@@ -1,0 +1,5 @@
+/* Class Search: sections that are in your Seatcast tab. */
+[data-seatcast-row], [data-seatcast-row] > td { background-color: #e3f5e9; }
+[data-seatcast-saved] { color: #145c33 !important; font-weight: 700 !important; }
+[data-seatcast-saved]::after { content: " ✓ In your Seatcast tab"; font: 600 11px/1 system-ui, sans-serif; color: #145c33;
+  background: #c9ecd6; border-radius: 999px; padding: 2px 7px; margin-left: 6px; white-space: nowrap; }

@@ -1,0 +1,24 @@
+[Unit]
+Description=Seatcast website (FastAPI on 127.0.0.1:8000, behind Caddy)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=seatcast
+Group=seatcast
+WorkingDirectory=/srv/seatcast/app
+EnvironmentFile=/etc/seatcast/seatcast.env
+Environment=SEATCAST_DB=/var/lib/seatcast/seatcast.db PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/seatcast/venv/bin/uvicorn web.app:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header --no-access-log
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/seatcast
+
+[Install]
+WantedBy=multi-user.target

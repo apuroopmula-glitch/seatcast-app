@@ -1,0 +1,17 @@
+[Unit]
+Description=Seatcast daily database backup to Oracle Object Storage
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=seatcast
+Group=seatcast
+EnvironmentFile=/etc/seatcast/seatcast.env
+Environment=SEATCAST_DB=/var/lib/seatcast/seatcast.db OCI_CLI_AUTH=instance_principal OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/seatcast/app/deploy/backup.sh
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/seatcast

@@ -1,0 +1,26 @@
+[Unit]
+Description=Seatcast scraper (VT Timetable of Classes, Spring 2027)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=seatcast
+Group=seatcast
+WorkingDirectory=/srv/seatcast/app
+EnvironmentFile=/etc/seatcast/seatcast.env
+Environment=SEATCAST_DB=/var/lib/seatcast/seatcast.db PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/seatcast/venv/bin/python /srv/seatcast/app/scrape.py --term 202701
+Restart=always
+RestartSec=30
+# 3 means VT refused twice in a row (or at startup): stay off until someone starts it by hand
+RestartPreventExitStatus=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/seatcast
+
+[Install]
+WantedBy=multi-user.target

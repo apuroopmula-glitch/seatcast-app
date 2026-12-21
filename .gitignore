@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+
+# Secrets
+.env
+.env.*
+
+# Data stays local: the live database, its backups, lock and logs
+*.db
+*.db-*
+*.lock
+*.log
+
+# Local tool state
+.claude/

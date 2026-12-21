@@ -1,0 +1,27 @@
+<!doctype html><html><head><title>Class Search stub</title></head><body>
+<!-- A stand-in for classes.vt.edu's results, with made-up professors. The real markup may differ. -->
+<header>CLASS SEARCH <span id="welcome">Welcome, Student</span></header>
+<input id="q" value="CS 2104">
+<div id="results">
+  <div class="course">
+    <div class="course-head"><span>CS 2104</span><span>Problem Solving in Computer Science</span></div>
+    <div class="section"><span>13485</span><span>MWF 1:25-2:15p</span><span>N. Poe</span></div>
+    <div class="section"><span>13487</span><span>MWF 9:05-9:55a</span><span>S. Doe</span></div>
+    <div class="section"><span>21824</span><span>MWF 12:20-1:10p</span><span>C. Roe</span></div>
+    <div class="more">Matched 3 of 5</div>
+  </div>
+  <table class="course"><tr><th colspan="3">CS 2114 - Softw Des &amp; Data Structures</th></tr>
+    <tr class="section"><td>13488</td><td>TR 9:30-10:20a</td><td>J. Smith</td></tr></table>
+  <div class="course-detail"><h2>CS 2104</h2><h3>All Sections</h3>
+    <table id="all-sections"><tr><th>CRN</th><th>Type</th><th>Status</th></tr>
+      <tr><td>13484</td><td>Lecture</td><td>Full</td></tr>
+      <tr><td>13485</td><td>Lecture</td><td>Open Classes Only</td></tr>
+      <tr><td>13487</td><td>Lecture</td><td>Open Classes Only</td></tr>
+      <tr><td>21824</td><td>Lecture</td><td>Open Classes Only</td></tr></table></div>
+  <div class="loggedout-result"><b>CS 2104</b> Problem Solving in Computer Science <div class="crn-only">13487</div></div>
+</div>
+<script>
+  // Like a single-page app: results get redrawn.
+  window.redraw = () => { const r = document.getElementById("results"); r.innerHTML = r.innerHTML.replace(/<seatcast-chip[^]*?<\/seatcast-chip>/g, ""); };
+</script>
+</body></html>

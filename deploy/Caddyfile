@@ -1,0 +1,28 @@
+# Seatcast: https for the domain in SEATCAST_DOMAIN (set in a caddy.service drop-in: seatcast.net).
+# Caddy gets and renews the Let's Encrypt certificates and redirects http to https by itself.
+# It proxies everything to the website (seatcast-web.service on 127.0.0.1:8000), which sets its own
+# Content-Security-Policy and other headers. deploy/placeholder stays in the repo as a maintenance page.
+(site) {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+{$SEATCAST_DOMAIN} {
+	import site
+}
+
+www.{$SEATCAST_DOMAIN} {
+	redir https://{$SEATCAST_DOMAIN}{uri}
+}
+
+# The first address. Its page moves to the new one; everything else still answers here, since the Chrome
+# extension calls its API and phones that turned alerts on here still use its service worker.
+seatcast.duckdns.org {
+	@page path /
+	redir @page https://{$SEATCAST_DOMAIN}{uri}
+	import site
+}

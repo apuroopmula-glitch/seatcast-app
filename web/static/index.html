@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Seatcast: get a seat when one opens</title>
+  <meta name="description" content="Free seat alerts for Virginia Tech classes. Search a section, watch it, and get a notification or an email when it opens.">
+  <meta name="theme-color" content="#4a1124">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Seatcast">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/icon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#q">Skip to search</a>
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="/" aria-label="Seatcast home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path d="M6 7h20a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V9a2 2 0 0 1 2-2z" fill="currentColor"/>
+          <path d="M20 9.5v1.6M20 13.5v1.6M20 17.5v1.6M20 21.5v1" class="cut" fill="none" stroke-width="1.6" stroke-linecap="round"/>
+          <circle class="cut" cx="12" cy="15.5" r="3.2"/>
+        </svg>
+        <span translate="no">Seatcast</span>
+      </a>
+      <button type="button" class="alerts-toggle" id="alerts-toggle" aria-describedby="alerts-note" aria-controls="alerts-panel" aria-expanded="false" hidden>
+        <span class="lamp" aria-hidden="true"></span>
+        <span class="alerts-label">Turn on alerts</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="hero" aria-labelledby="intro-title">
+    <div class="hero-inner">
+      <p class="banner" id="stale" role="status" hidden>Data may be out of date: the last check was over 30 minutes ago.</p>
+      <div class="hero-main">
+        <h1 id="intro-title">Get a seat when one opens.</h1>
+        <form class="search" id="search" role="search" autocomplete="off">
+          <label for="q">Course, subject or CRN</label>
+          <div class="search-row">
+            <input id="q" name="q" type="search" inputmode="search" enterkeyhint="search" maxlength="60"
+                   placeholder="CMDA 2006 or 13270" autocapitalize="characters" spellcheck="false" required>
+            <button type="submit" class="button dispense">Search</button>
+          </div>
+          <p class="field-error" id="search-error" role="alert" hidden></p>
+        </form>
+      </div>
+      <div class="counter" id="counter" hidden>
+        <p class="counter-head" id="counter-head">Open right now</p>
+        <p class="counter-window"><span class="counter-digits num" id="counter-open">0</span></p>
+        <p class="counter-note">of <span class="num" id="counter-tracked">0</span> Virginia Tech sections with seats<span id="counter-age"></span></p>
+      </div>
+    </div>
+  </section>
+
+  <main id="main">
+    <ol class="steps">
+      <li><span class="step-n num" aria-hidden="true">1</span><span><strong>Search</strong> a course and see which sections are open or full.</span></li>
+      <li><span class="step-n num" aria-hidden="true">2</span><span><strong>Watch</strong> a full section. You get a ticket for it.</span></li>
+      <li><span class="step-n num" aria-hidden="true">3</span><span><strong>Get a notification or email</strong> within about 10 minutes of it opening, then register in HokieSPA.</span></li>
+    </ol>
+
+    <section class="panel alerts" id="alerts-panel" aria-labelledby="panel-title" hidden>
+      <div class="panel-head">
+        <h2 id="panel-title" tabindex="-1">How should we tell you?</h2>
+        <button type="button" class="button quiet" id="panel-close">Close</button>
+      </div>
+      <p id="alerts-message" role="status"></p>
+
+      <div class="channel" id="push-channel">
+        <div class="channel-main">
+          <h3>Notification on this device</h3>
+          <p class="hint" id="push-note">Pops up on this phone or computer.</p>
+        </div>
+        <button type="button" class="button outline" id="push-button" aria-describedby="push-note">Turn on</button>
+        <div class="ios-steps" id="ios-steps" hidden>
+          <p>iPhone only sends notifications to web apps on the Home Screen (iOS 16.4 or later). Add Seatcast first, or use email instead.</p>
+          <ol class="ios">
+            <li>Tap <strong>Share</strong> in Safari's toolbar.</li>
+            <li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+            <li>Open Seatcast from your Home Screen and tap <strong>Turn on alerts</strong>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="channel" id="email-channel" hidden>
+        <div class="channel-main">
+          <h3>Email</h3>
+          <p class="hint" id="email-note">Works on any phone or computer. We'll send a code to check it's yours.</p>
+        </div>
+        <button type="button" class="button outline" id="email-off" hidden>Turn off</button>
+        <form class="channel-form" id="email-form" novalidate>
+          <label for="email">Email address</label>
+          <div class="field-row">
+            <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"
+                   maxlength="254" placeholder="you@vt.edu" aria-describedby="email-error">
+            <button type="submit" class="button primary">Send code</button>
+          </div>
+        </form>
+        <form class="channel-form" id="code-form" novalidate hidden>
+          <label for="code">6-digit code</label>
+          <div class="field-row">
+            <input id="code" class="code num" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                   maxlength="9" aria-describedby="email-error">
+            <button type="submit" class="button primary">Confirm</button>
+          </div>
+          <button type="button" class="button quiet" id="email-again">Use another address or send a new code</button>
+        </form>
+        <p class="field-error" id="email-error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <section class="tickets" id="tickets" aria-labelledby="tickets-title" hidden>
+      <div class="section-head">
+        <h2 id="tickets-title">Your tickets</h2>
+        <p class="hint" id="tickets-hint">Watching until the last day to add.</p>
+      </div>
+      <ul class="ticket-row" id="ticket-list"></ul>
+    </section>
+
+    <section class="results" id="results" aria-labelledby="results-title" hidden>
+      <div class="section-head">
+        <h2 id="results-title">Sections</h2>
+        <p class="hint" id="results-hint"></p>
+      </div>
+      <ul class="rows" id="result-list"></ul>
+    </section>
+    <p class="sr-only" id="announce" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-inner">
+    <p id="alerts-note">Alerts need no account. Seatcast keeps only your browser's notification address or your email address, and the sections you watch. Your email is used only for codes and seat alerts, and is deleted when you turn email off or after the last day to add. Checks run about every 10 minutes, so a seat can open and fill in between.</p>
+    <p class="legal">Not affiliated with or endorsed by Virginia Tech. Register for classes yourself in HokieSPA.</p>
+    <p><a href="https://hokiespa.vt.edu/" rel="noopener">Open HokieSPA</a></p>
+    </div>
+  </footer>
+</body>
+</html>

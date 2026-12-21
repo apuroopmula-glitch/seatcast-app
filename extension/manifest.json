@@ -1,0 +1,88 @@
+{
+  "manifest_version": 3,
+  "name": "Seatcast tab",
+  "version": "1.1.1",
+  "description": "See a Virginia Tech course's open and full Seatcast sections while you check its grades on UDC or Rate My Professors. Unofficial.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://seatcast.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Seatcast tab",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png"
+    }
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://seatcast.net/*"
+      ],
+      "js": [
+        "lib.js",
+        "seatcast.js"
+      ],
+      "css": [
+        "seatcast.css"
+      ]
+    },
+    {
+      "matches": [
+        "https://udc.vt.edu/irdata/data/courses/grades*"
+      ],
+      "js": [
+        "lib.js",
+        "panel.js",
+        "udc.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.ratemyprofessors.com/*"
+      ],
+      "js": [
+        "lib.js",
+        "panel.js",
+        "rmp.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://selfservice.banner.vt.edu/ssb/*"
+      ],
+      "js": [
+        "lib.js",
+        "panel.js",
+        "hokiespa.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://classes.vt.edu/*"
+      ],
+      "js": [
+        "lib.js",
+        "panel.js",
+        "classes.js"
+      ],
+      "css": [
+        "classes.css"
+      ]
+    }
+  ],
+  "homepage_url": "https://seatcast.net/"
+}

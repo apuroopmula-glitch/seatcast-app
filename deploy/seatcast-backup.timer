@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Seatcast backup once a day
+
+[Timer]
+OnCalendar=*-*-* 09:15:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
