@@ -626,6 +626,17 @@ def _like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Sections with `status` (their newest snapshot) and `checked` (the newest ok check of their subject).
+_SECTIONS = """
+        SELECT s.*,
+            (SELECT status FROM snapshots n WHERE n.term = s.term AND n.crn = s.crn
+             ORDER BY n.id DESC LIMIT 1) AS status,
+            (SELECT MAX(o.ts) FROM observations o WHERE o.term = s.term AND o.ok = 1
+             AND o.subject = substr(s.course, 1, instr(s.course, '-') - 1)) AS checked
+        FROM sections s
+"""
+
+
 def search_sections(conn, term: str, kind: str, value: str, limit: int = 60) -> list:
     """Listed sections matching a parsed search, by course then CRN, each with `status` (its newest
     snapshot) and `checked` (the newest ok check of its subject)."""
@@ -636,18 +647,24 @@ def search_sections(conn, term: str, kind: str, value: str, limit: int = 60) -> 
         "title": ("s.title LIKE ? ESCAPE '\\'", "%" + _like(value) + "%"),
     }[kind]
     return conn.execute(
-        f"""
-        SELECT s.*,
-            (SELECT status FROM snapshots n WHERE n.term = s.term AND n.crn = s.crn
-             ORDER BY n.id DESC LIMIT 1) AS status,
-            (SELECT MAX(o.ts) FROM observations o WHERE o.term = s.term AND o.ok = 1
-             AND o.subject = substr(s.course, 1, instr(s.course, '-') - 1)) AS checked
-        FROM sections s
+        f"""{_SECTIONS}
         WHERE s.term = ? AND s.removed_at IS NULL AND {where[0]}
         ORDER BY s.course, s.crn LIMIT ?
         """,
         (term, where[1], limit),
     ).fetchall()
+
+
+def sections_by_crn(conn, term: str, crns: list) -> dict:
+    """CRN -> its section in search_sections' form, removed ones included, for the CRNs Seatcast has
+    seen this term. One query for the whole list."""
+    rows = conn.execute(
+        f"""{_SECTIONS}
+        WHERE s.term = ? AND s.crn IN ({",".join("?" * len(crns))})
+        """,
+        (term, *crns),
+    )
+    return {r["crn"]: r for r in rows}
 
 
 def class_key(row) -> tuple:
@@ -656,11 +673,14 @@ def class_key(row) -> tuple:
     return row["course"], row["title"], row["schedule_type"]
 
 
-def open_siblings(conn, term: str, sec) -> list:
-    """The other listed sections of sec's class that are open now, by CRN, in search_sections' form."""
-    return [r for r in search_sections(conn, term, "course", sec["course"], limit=-1)  # -1: no limit
-            if r["status"] == "open" and (r["capacity"] or 0) > 0
-            and r["crn"] != sec["crn"] and class_key(r) == class_key(sec)]
+def open_siblings(conn, term: str, secs) -> dict:
+    """Each section's CRN -> the other listed sections of its class that are open now, by CRN, in
+    search_sections' form. One query for each course, however many of its sections are asked about."""
+    opened = {course: [r for r in search_sections(conn, term, "course", course, limit=-1)  # -1: no limit
+                       if r["status"] == "open" and (r["capacity"] or 0) > 0]
+              for course in {s["course"] for s in secs}}
+    return {s["crn"]: [r for r in opened[s["course"]] if r["crn"] != s["crn"] and class_key(r) == class_key(s)]
+            for s in secs}
 
 
 def open_class_counts(conn, term: str, rows) -> dict:

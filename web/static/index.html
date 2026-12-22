@@ -14,11 +14,13 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/static/icon-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=2">
+  <script src="/static/plan.js?v=2" defer></script>
+  <script src="/static/app.js?v=2" defer></script>
+  <script src="/static/schedule.js?v=2" defer></script>
 </head>
 <body>
-  <a class="skip" href="#q">Skip to search</a>
+  <a class="skip" id="skip" href="#q">Skip to search</a>
   <header class="bar">
     <div class="bar-inner">
       <a class="brand" href="/" aria-label="Seatcast home">
@@ -29,6 +31,10 @@
         </svg>
         <span translate="no">Seatcast</span>
       </a>
+      <nav class="pages in-bar" aria-label="Pages">
+        <a href="#find" data-page="find">Find classes</a>
+        <a href="#schedule" data-page="schedule">Your schedule</a>
+      </nav>
       <button type="button" class="alerts-toggle" id="alerts-toggle" aria-describedby="alerts-note" aria-controls="alerts-panel" aria-expanded="false" hidden>
         <span class="lamp" aria-hidden="true"></span>
         <span class="alerts-label">Turn on alerts</span>
@@ -36,11 +42,15 @@
     </div>
   </header>
 
-  <section class="hero" aria-labelledby="intro-title">
+  <section class="hero" id="hero" aria-labelledby="intro-title">
     <div class="hero-inner">
+      <nav class="pages in-hero" aria-label="Pages">
+        <a href="#find" data-page="find">Find classes</a>
+        <a href="#schedule" data-page="schedule">Your schedule</a>
+      </nav>
       <p class="banner" id="stale" role="status" hidden>Data may be out of date: the last check was over 30 minutes ago.</p>
-      <div class="hero-main">
-        <h1 id="intro-title">Get a seat when one opens.</h1>
+      <div class="hero-main on-find">
+        <h1 id="intro-title" tabindex="-1">Get a seat when one opens.</h1>
         <form class="search" id="search" role="search" autocomplete="off">
           <label for="q">Course, subject or CRN</label>
           <div class="search-row">
@@ -51,16 +61,23 @@
           <p class="field-error" id="search-error" role="alert" hidden></p>
         </form>
       </div>
-      <div class="counter" id="counter" hidden>
+      <div class="counter on-find" id="counter" hidden>
         <p class="counter-head" id="counter-head">Open right now</p>
         <p class="counter-window"><span class="counter-digits num" id="counter-open">0</span></p>
         <p class="counter-note">of <span class="num" id="counter-tracked">0</span> Virginia Tech sections with seats<span id="counter-age"></span></p>
+      </div>
+      <div class="week-head on-schedule">
+        <h1 id="week-title" tabindex="-1">Your schedule</h1>
+        <p class="week-term" id="week-term"></p>
+        <p class="week-lead" id="week-lead" hidden>Add the classes you're in, or want to take. Then you can see what fits around them.</p>
+        <a class="button dispense" id="week-find" href="#find" hidden>Find classes</a>
+        <div id="board-hero"></div>
       </div>
     </div>
   </section>
 
   <main id="main">
-    <ol class="steps">
+    <ol class="steps on-find">
       <li><span class="step-n num" aria-hidden="true">1</span><span><strong>Search</strong> a course and see which sections are open or full.</span></li>
       <li><span class="step-n num" aria-hidden="true">2</span><span><strong>Watch</strong> a full section. You get a ticket for it.</span></li>
       <li><span class="step-n num" aria-hidden="true">3</span><span><strong>Get a notification or email</strong> within about 10 minutes of it opening, then register in HokieSPA.</span></li>
@@ -116,7 +133,7 @@
       </div>
     </section>
 
-    <section class="tickets" id="tickets" aria-labelledby="tickets-title" hidden>
+    <section class="tickets on-find" id="tickets" aria-labelledby="tickets-title" hidden>
       <div class="section-head">
         <h2 id="tickets-title">Your tickets</h2>
         <p class="hint" id="tickets-hint">Watching until the last day to add.</p>
@@ -124,19 +141,48 @@
       <ul class="ticket-row" id="ticket-list"></ul>
     </section>
 
-    <section class="results" id="results" aria-labelledby="results-title" hidden>
+    <section class="results on-find" id="results" aria-labelledby="results-title" hidden>
       <div class="section-head">
-        <h2 id="results-title">Sections</h2>
+        <h2 id="results-title" tabindex="-1">Sections</h2>
         <p class="hint" id="results-hint"></p>
       </div>
-      <ul class="rows" id="result-list"></ul>
+      <label class="only-fits" id="results-fits" hidden><input type="checkbox"> Only show ones that fit my schedule</label>
+      <ul class="rows" id="results-list"></ul>
+    </section>
+
+    <div class="week-error on-schedule" id="week-error" role="alert"></div>
+    <section class="week on-schedule" id="week" aria-labelledby="week-title">
+      <div class="week-top">
+        <form class="side-search" id="side-search" role="search" autocomplete="off">
+          <label for="side-q">Add a class</label>
+          <div class="field-row">
+            <input id="side-q" name="q" type="search" enterkeyhint="search" maxlength="60" placeholder="CMDA 2006 or 13270"
+                   autocapitalize="characters" spellcheck="false" required>
+            <button type="submit" class="button primary">Search</button>
+          </div>
+          <p class="field-error" id="side-error" role="alert" hidden></p>
+        </form>
+        <div id="board-side"></div>
+      </div>
+      <div class="week-cal">
+        <ul class="cal-key" id="cal-key"></ul>
+        <div class="cal" id="cal" role="group" aria-label="Your week">
+          <div class="cal-days" id="cal-days" aria-hidden="true"></div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <ul class="cal-untimed" id="cal-untimed" aria-label="Classes with no set time" hidden></ul>
+          <div class="cal-card" id="cal-card" role="dialog" aria-labelledby="card-title" hidden></div>
+        </div>
+      </div>
+      <div class="week-list" id="week-list"></div>
     </section>
     <p class="sr-only" id="announce" role="status" aria-live="polite"></p>
   </main>
 
+  <div class="toast-slot" role="status"><div class="toast" id="toast" hidden></div></div>
+
   <footer class="foot">
     <div class="foot-inner">
-    <p id="alerts-note">Alerts need no account. Seatcast keeps only your browser's notification address or your email address, and the sections you watch. Your email is used only for codes and seat alerts, and is deleted when you turn email off or after the last day to add. Checks run about every 10 minutes, so a seat can open and fill in between.</p>
+    <p id="alerts-note">Alerts need no account. Seatcast keeps only your browser's notification address or your email address, and the sections you watch. Your email is used only for codes and seat alerts, and is deleted when you turn email off or after the last day to add. Your schedule is saved in this browser; Seatcast looks up its CRNs to show times and seats, and doesn't store them. Checks run about every 10 minutes, so a seat can open and fill in between.</p>
     <p class="legal">Not affiliated with or endorsed by Virginia Tech. Register for classes yourself in HokieSPA.</p>
     <p><a href="https://hokiespa.vt.edu/" rel="noopener">Open HokieSPA</a></p>
     </div>

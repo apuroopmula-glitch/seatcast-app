@@ -27,12 +27,17 @@ I'm Apuroop Mula, a Computational Modeling and Data Analytics (CMDA) student at 
 
 | Search by course, subject, CRN or title | See when a section opened and filled |
 |:---:|:---:|
-| <img src="docs/images/search.png" width="300" alt="Phone search results for MATH 2204: an open section with a Register button and a full one with a Watch button"> | <img src="docs/images/history.png" width="300" alt="Open and full history of one section: reopened 4 times, open 12% of the time, with a list of recent changes"> |
+| <img src="docs/images/search.png" width="300" alt="Phone search results for MATH 2204: 3 of 21 sections are open, and each full one has a Watch button"> | <img src="docs/images/history.png" width="300" alt="Open and full history of one section: reopened 4 times, open 12% of the time, with a list of recent changes"> |
 | **GPA and A to F split by term** | **A ticket for each full section you watch** |
 | <img src="docs/images/grades.png" width="300" alt="Grade history for MATH 2204: average GPA, A to F distribution and GPA by term"> | <img src="docs/images/ticket.png" width="300" alt="A ticket for a watched full section, waiting for it to open"> |
 
+**Plan your week around the section you want**
+
+<img src="docs/images/schedule.png" width="760" alt="Your schedule: four classes on a week calendar, with a watched MATH 2204 section that overlaps CS 2114 on Monday in red and two open sections that fit instead in green">
+
 - **Alerts by phone notification, email or both.** They usually arrive within about 10 minutes of a seat opening, or up to about an hour overnight. There's no account to make.
-- **Other open sections.** A full section lists the open ones of the same class that don't overlap with your other watches.
+- **Other open sections.** Search a full section's CRN and Seatcast lists the open ones of the same class that don't overlap your schedule or your other watches.
+- **Schedule builder.** Put your classes on a week calendar and see whether a section you're watching would fit, or which open one fits instead. The plan stays in your browser, and its CRNs copy in one tap for HokieSPA.
 - **Grade history** for 20 popular courses and every CMDA and CS course, with links to Virginia Tech's own grade page for the rest.
 - **A Chrome extension**, [Seatcast tab](extension/README.md), that keeps a course's sections and your saved CRNs beside Virginia Tech's grade and registration pages. Its Chrome Web Store listing is in review.
 
@@ -78,11 +83,11 @@ Seatcast reads public pages only, with no login. It sends one request at a time,
 | Alerts | Web Push (VAPID) through a service worker, and email over SMTP |
 | Extension | Chrome Manifest V3, plain JavaScript |
 | Hosting | One free Oracle Cloud machine: Ubuntu, systemd, Caddy for https, daily backups to object storage, uptime alerts from Healthchecks.io |
-| Tests | 264 offline Python tests, using saved timetable pages, plus 20 for the extension |
+| Tests | 289 offline Python tests, using saved timetable pages, plus 40 for the schedule rules and 20 for the extension |
 
 ## Run it yourself
 
-You need Python 3.12 or newer on macOS or Linux, and Node.js for the extension's tests.
+You need Python 3.12 or newer on macOS or Linux, and Node.js for the schedule and extension tests.
 
 ```bash
 git clone https://github.com/apuroopmula-glitch/seatcast-app.git

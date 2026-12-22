@@ -141,7 +141,8 @@ def test_without_watches_every_open_sibling_is_listed():
              "checked": CHECK, "times_unclear": False}
     assert ask(client) == {
         "crn": "13273", "course": "CMDA 2006", "compared": 0,
-        "sections": [{"crn": "13270", "meetings": TR, **entry}, {"crn": "13271", "meetings": MW, **entry}],
+        "sections": [{"crn": "13270", "meetings": TR, "slots": schedule.slots(TR)[0], **entry},
+                     {"crn": "13271", "meetings": MW, "slots": schedule.slots(MW)[0], **entry}],
         "overlapping": [], "stale": False}
 
 

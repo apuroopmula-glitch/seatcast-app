@@ -15,7 +15,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -59,6 +59,9 @@ NO_EMAIL_KEY = "Email alerts aren't turned on in this browser."
 BAD_STOP = "This link no longer works. These emails may already be stopped."
 NOT_A_COURSE = "Give a course like CMDA 2006."
 NO_SECTION = "Seatcast hasn't seen a section with that CRN this term."
+MAX_PLANNED = 12  # classes on one schedule, like Plan.MAX in static/plan.js
+MAX_WATCHED = 2 * MAX_WATCHES  # one browser can hold two full lists: its notifications and an email address
+BAD_SCHEDULE = "That schedule doesn't look right. Reload the page and try again."
 
 
 def valid_endpoint(url) -> bool:
@@ -181,6 +184,7 @@ class Guard:
         # Per address. Generous, since a campus NAT can put many students behind one address.
         self.all_api = limits.RateLimiter(300)
         self.new_devices = limits.RateLimiter(30)
+        self.lookups = limits.RateLimiter(60)  # one can read several whole courses
         # Per device key (per address when there is none): each student's own 10 a minute.
         self.new_watches = limits.RateLimiter(10)
         self.new_codes = limits.RateLimiter(20)  # per address, like the next two
@@ -224,6 +228,8 @@ class Guard:
             ok, message, wait = self.all_api.allow(who), TOO_MANY_REQUESTS, "60"
             if ok and (method, path) == ("POST", "/api/devices"):
                 ok = self.new_devices.allow(who)
+            elif ok and (method, path.rstrip("/")) == ("POST", "/api/schedule"):
+                ok = self.lookups.allow(who)
             elif ok and (method, path) == ("POST", "/api/email"):
                 ok = self.new_codes.allow(who)
                 if ok and not self.hourly_codes.allow(who):
@@ -264,6 +270,17 @@ class Guard:
         return await self.app(scope, replay, send_with_headers)
 
 
+class FreshStaticFiles(StaticFiles):
+    """Browsers check scripts and styles with the server on every load (a 304 when nothing changed), so
+    after a deploy nobody runs an old script against a new page. Fonts and images are left alone."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if path.endswith((".js", ".css")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def _wall_clock():
     return datetime.now(timezone.utc)
 
@@ -272,7 +289,26 @@ def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
 
 
+SEASONS = {"01": "Spring", "06": "Summer I", "07": "Summer II", "09": "Fall", "12": "Winter"}  # VT's term endings
+
+
+def term_name(term: str) -> str:
+    """202701 is "Spring 2027", and 202612, which runs into January, is "Winter 2026-27"."""
+    year, season = term[:4], SEASONS.get(term[4:])
+    if season is None:
+        return term
+    return f"{season} {year}-{(int(year) + 1) % 100:02d}" if season == "Winter" else f"{season} {year}"
+
+
+def _valid_crns(value, limit: int) -> bool:
+    """Whether value is a list of at most limit CRNs, counting repeats."""
+    return (isinstance(value, list) and len(value) <= limit
+            and all(isinstance(crn, str) and search.CRN.fullmatch(crn) for crn in value))
+
+
 def _status(row) -> str:
+    if row["removed_at"] is not None:
+        return "removed"  # VT dropped it, whatever its capacity was
     return "held" if row["capacity"] == 0 else (row["status"] or "unknown")
 
 
@@ -301,13 +337,17 @@ def rmp_url(value):
 
 def _section_json(row, prof_grades=None, open_in_class=0) -> dict:
     status = _status(row)
+    slots, sure = schedule.slots(row["meetings"])
     return {
         "crn": row["crn"],
         "course": (row["course"] or "").replace("-", " "),
         "title": row["title"],
         "type": row["schedule_type"],
         "modality": row["modality"],
+        "credits": row["credits"] or "",  # as VT writes them: "3", or "1 TO 19"
         "meetings": row["meetings"],
+        "slots": slots,  # meetings as [day, start, end, place]
+        "times_unclear": not sure,
         "capacity": row["capacity"],
         "status": status,
         "checked": row["checked"],
@@ -386,7 +426,7 @@ def create_app(db_path=None, term=None, now=None, rate_limit=True) -> FastAPI:
             sec = db.section(c, term, crn)
             if sec is None or sec["removed_at"] is not None:
                 return _error(404, NO_SECTION)
-            siblings = db.open_siblings(c, term, sec)
+            siblings = db.open_siblings(c, term, [sec])[crn]
             watched = [w for w in merged_watches(c, channels(c, request), now())
                        if w["term"] == term and w["removed_at"] is None and db.class_key(w) != db.class_key(sec)]
             newest = db.newest_ok_check(c, term)
@@ -411,10 +451,37 @@ def create_app(db_path=None, term=None, now=None, rate_limit=True) -> FastAPI:
                     for w in sorted(clashes, key=lambda w: w["crn"])]})
             else:
                 fits.append({"crn": s["crn"], "meetings": s["meetings"], "modality": s["modality"],
+                             "slots": schedule.slots(s["meetings"])[0],
                              "instructor": instructor_name(s["instructor"]), "rmp_url": rmp_url(s["instructor"]),
                              "checked": s["checked"], "times_unclear": unclear})
         return {"crn": crn, "course": (sec["course"] or "").replace("-", " "), "compared": len(watched),
                 "sections": fits, "overlapping": overlapping, "stale": stale(newest)}
+
+    @app.post("/api/schedule")
+    def api_schedule(body=Depends(_json_body)):  # a plain def: its queries run in a thread, like the other reads
+        """Look up a student's planned and watched sections. The list lives in their browser: it isn't
+        stored here, and it comes in the body to stay out of the access log."""
+        planned, watched = (body.get("planned"), body.get("watched")) if isinstance(body, dict) else (None, None)
+        if not (_valid_crns(planned, MAX_PLANNED) and _valid_crns(watched, MAX_WATCHED)):
+            return _error(400, BAD_SCHEDULE)
+        crns = list(dict.fromkeys(planned + watched))  # each once, in the order sent
+        c = conn()
+        try:
+            rows = db.sections_by_crn(c, term, crns)
+            open_counts = db.open_class_counts(c, term, [r for r in rows.values() if _status(r) == "full"])
+            others = db.open_siblings(c, term, [r for crn, r in rows.items() if crn in watched])
+            newest = db.newest_ok_check(c, term)
+        finally:
+            c.close()
+        sections = []
+        for r in [rows[crn] for crn in crns if crn in rows]:
+            s = _section_json(r, open_in_class=open_counts.get(db.class_key(r), 0))
+            if r["crn"] in others:
+                s["others"] = [o["crn"] for o in others[r["crn"]]]
+            sections.append(s)
+        unique = {o["crn"]: o for group in others.values() for o in group}  # big classes are watched more than once
+        return JSONResponse({"sections": sections, "others": [_section_json(unique[crn]) for crn in sorted(unique)],
+                             "missing": [crn for crn in crns if crn not in rows], "stale": stale(newest)})
 
     @app.get("/api/courses/{course}/grades")
     def api_grades(course: str):
@@ -444,7 +511,7 @@ def create_app(db_path=None, term=None, now=None, rate_limit=True) -> FastAPI:
         return {"ok": True, "newest_check": newest, "stale": stale(newest),
                 "sections_open": opened, "sections_tracked": tracked}
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", FreshStaticFiles(directory=STATIC), name="static")
 
     @app.get("/", include_in_schema=False)
     def page():
@@ -516,7 +583,7 @@ def create_app(db_path=None, term=None, now=None, rate_limit=True) -> FastAPI:
     @app.get("/api/config")
     def api_config():
         last_day = alerts.LAST_DAY_TO_ADD.get(term)
-        return {"name": SITE_NAME, "term": term, "vapid_public_key": public_key,
+        return {"name": SITE_NAME, "term": term, "term_name": term_name(term), "vapid_public_key": public_key,
                 "email": emails.configured(),
                 "last_day_to_add": last_day.isoformat() if last_day else None}
 

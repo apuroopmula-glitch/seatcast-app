@@ -11,6 +11,8 @@ python tests/test_deploy.py . tests/fixtures             # 15 tests: backup.sh a
 python tests/test_email.py . tests/fixtures              # 52 tests: email sign-up and its limits, sending through a fake mail server, linked devices, stop links, forgetting addresses
 python tests/test_web.py . tests/fixtures                # 60 tests: the website's API, limits, headers and section history (needs fastapi, httpx)
 python tests/test_alternatives.py . tests/fixtures       # 32 tests: meeting times, overlaps and a full section's other open sections (needs fastapi, httpx)
+python tests/test_schedule.py . tests/fixtures           # 23 tests: section times, and the lookup behind Your schedule (needs fastapi, httpx)
+python tests/test_plan.py . tests/fixtures               # 2 tests: runs the 40 schedule-rule checks in test_plan.js (needs Node.js)
 python tests/test_rmp.py . tests/fixtures                # 8 tests: the Rate My Professors link-out (needs fastapi, httpx)
 python tests/test_grades.py . tests/fixtures             # 22 tests: the grade CSV and Excel importer, course grades API and per-professor grades
 python tests/test_alerts.py . tests/fixtures test_alert_copy   # run only the tests you name

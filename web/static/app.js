@@ -1,5 +1,5 @@
-// Seatcast page: search, alerts on and off, watches ("tickets"). Every API string goes in with
-// textContent, never as HTML.
+// Seatcast page: search, alerts on and off, watches ("tickets"). The schedule page is in schedule.js, its
+// rules in plan.js. Every API string goes in with textContent, never as HTML.
 "use strict";
 
 const KEY = "seatcast-device-key";
@@ -304,6 +304,7 @@ function renderTickets(newId) {
     const until = state.watches[0].expires.replace(/, \d{4}$/, "");
     $("tickets-hint").textContent = left > 0 ? `Watching until ${until}, the last day to add. ${left} more allowed.` : "That's the limit of 10. Stop one to watch another.";
   }
+  watchesChanged();
 }
 
 function watch(section) {
@@ -314,7 +315,7 @@ function watch(section) {
 
 // Returns true when the section is now watched.
 async function addWatch(section) {
-  const button = document.querySelector(`.button.pull[data-crn="${CSS.escape(section.crn)}"]`);
+  const button = [...document.querySelectorAll(`.button.pull[data-crn="${CSS.escape(section.crn)}"]`)].find((b) => b.offsetParent);
   if (button) { button.setAttribute("aria-busy", "true"); button.disabled = true; }
   try {
     const r = await api("/api/watches", { method: "POST", body: { crn: section.crn } });
@@ -350,6 +351,7 @@ function flyIn(id, from) {
 }
 
 function showTicket(crn) {
+  if (onSchedule()) { showWatch(crn); return; }
   const w = state.watches.find((x) => x.crn === crn);
   const node = w && document.querySelector(`.ticket[data-watch="${CSS.escape(String(w.id))}"]`);
   if (!node) return;
@@ -480,10 +482,11 @@ async function loadHistory(s, panel) {
   return true;
 }
 
-// Other open sections of a full section's class. Older servers don't send other_open: no button then.
+// Other open sections of a full section's class, on a CRN search only: a course search already lists them
+// below. Only a CRN search finds a section without the rest of its class. Older servers don't send other_open.
 function othersParts(s) {
   const n = s.other_open;
-  if (!(n > 0)) return [];
+  if (!(n > 0) || state.lastResults.sections.length > 1) return [];
   return disclosure(`${n} other open section${n === 1 ? "" : "s"}`, `others-${s.crn}`, (p) => loadOthers(s, p), "row-detail");
 }
 
@@ -496,12 +499,20 @@ async function loadOthers(s, panel) {
     panel.replaceChildren(el("p", { class: "others-note", text: "No other section is open right now." }));
     return false;
   }
+  const plan = mine(), clashing = [], free = [];  // the server compared them with the watched sections only
+  for (const o of sections) {
+    const fit = Plan.fit({ ...o, course: s.course, title: s.title, type: s.type }, plan);
+    clashing.push(...fit.clashes);
+    if (!fit.clashes.length) free.push({ ...o, times_unclear: o.times_unclear || (plan.length > 0 && fit.state === "unclear") });
+  }
+  const n = sections.length - free.length, watched = `${compared} section${compared === 1 ? "" : "s"} you're watching`;
   panel.replaceChildren(
-    ...(sections.length ? [el("ul", { class: "others" }, ...sections.map((o) => otherSection(o, compared)))] : []),
-    ...(overlapping.length ? [el("p", { class: "others-note num", text: overlapText(overlapping, sections.length > 0) })] : []),
-    el("p", { class: "detail-note", text: compared
-      ? `Times were checked against ${compared} section${compared === 1 ? "" : "s"} you're watching, not the classes you're already registered for.`
-      : "If you watch other sections, Seatcast leaves out the ones that overlap." }));
+    ...(free.length ? [el("ul", { class: "others" }, ...free.map((o) => otherSection(o, compared || plan.length)))] : []),
+    ...(n ? [el("p", { class: "others-note num", text: overlapText(n, free.length > 0, `${names(clashing)} on your schedule.`) })] : []),
+    ...(overlapping.length ? [el("p", { class: "others-note num", text: overlapText(overlapping.length, free.length + n > 0, watchedText(overlapping)) })] : []),
+    el("p", { class: "detail-note", text: !ready() ? "Your schedule couldn't be loaded, so times weren't checked against it."
+      : plan.length ? `Times were checked against your schedule${compared ? ` and ${watched}` : ""}.`
+      : `${compared ? `Times were checked against ${watched}. ` : ""}Add your classes to your schedule, and Seatcast leaves out the ones that overlap.` }));
   return false;
 }
 
@@ -514,7 +525,7 @@ function otherSection(o, compared) {
         el("span", { class: "checked", text: ago(o.checked) })),
       ...meetingLines(o.meetings).map((line) => el("p", { class: "row-when num", text: line })),
       o.times_unclear ? el("p", { class: "row-meta" }, el("strong", { text: "Check the times." }),
-        compared ? " Seatcast couldn't tell if they overlap a section you're watching." : " Seatcast couldn't read all of them.") : null,
+        compared ? " Seatcast couldn't tell if this one overlaps your other sections." : " Seatcast couldn't read all of them.") : null,
       o.modality && o.modality !== "N/A" ? el("p", { class: "row-meta", text: o.modality }) : null,
       o.instructor ? el("p", { class: "row-prof" }, `Prof. ${o.instructor}`,
         o.rmp_url ? " · " : null, o.rmp_url ? rmpLink(o.instructor, o.rmp_url) : null) : null),
@@ -522,12 +533,14 @@ function otherSection(o, compared) {
 }
 
 // "1 more is open but overlaps CMDA 3605 (CRN 20000), which you're watching."
-function overlapText(overlapping, listed) {
-  const n = overlapping.length;
-  const named = [...new Map(overlapping.flatMap((o) => o.with).map((w) => [w.crn, `${w.course} (CRN ${w.crn})`])).values()];
-  const which = named.length === 1 ? `${named[0]}, which you're watching.` : `sections you're watching: ${named.join(", ")}.`;
+function overlapText(n, listed, which) {
   if (listed) return `${n} more ${n === 1 ? "is open but overlaps" : "are open but overlap"} ${which}`;
-  return `The ${n} other open section${n === 1 ? " overlaps" : "s overlap"} ${which}`;
+  return `${n} other open section${n === 1 ? " overlaps" : "s overlap"} ${which}`;
+}
+
+function watchedText(overlapping) {
+  const named = [...new Map(overlapping.flatMap((o) => o.with).map((w) => [w.crn, `${w.course} (CRN ${w.crn})`])).values()];
+  return named.length === 1 ? `${named[0]}, which you're watching.` : `sections you're watching: ${named.join(", ")}.`;
 }
 
 // VT's own grade page for the course (University Data Commons), opened already filtered to it.
@@ -660,14 +673,15 @@ function registerLink(crn) {
   return el("a", { class: "button outline", href: HOKIESPA, rel: "noopener", text: "Register", "aria-label": `Register for CRN ${crn} in HokieSPA` });
 }
 
-function row(s) {
+// One section. The short form, for the schedule page's narrow list, leaves out the professor and the charts.
+function row(s, plan, short) {
   const watching = state.watches.some((w) => w.crn === s.crn);
   let action = null;
   if (s.status === "open") {
     action = registerLink(s.crn);
   } else if (s.watchable && watching) {
     action = el("button", { type: "button", class: "button watching", text: "Watching" });
-    action.setAttribute("aria-label", `Watching CRN ${s.crn}: show its ticket`);
+    action.setAttribute("aria-label", `Watching CRN ${s.crn}: ${short ? "see how it fits" : "show its ticket"}`);
     action.addEventListener("click", () => showTicket(s.crn));
   } else if (s.watchable) {
     action = el("button", { type: "button", class: "button pull", "data-crn": s.crn, text: "Watch" });
@@ -682,39 +696,49 @@ function row(s) {
         el("span", { class: `status ${s.status}` }, el("span", { class: "dot", "aria-hidden": "true" }), LABELS[s.status] || s.status),
         el("span", { class: "checked", text: ago(s.checked) })),
       ...meetingLines(s.meetings).map((line) => el("p", { class: "row-when num", text: line })),
+      plan.line,
       meta ? el("p", { class: "row-meta", text: meta }) : null,
-      profLine(s)),
-    action ? el("div", { class: "row-side" }, action) : null,
-    ...moreParts(s));
+      short ? null : profLine(s)),
+    el("div", { class: "row-side" }, action, plan.button),
+    ...(short ? [] : moreParts(s)));
+}
+
+// Results as list items: a heading for each course, then its sections. `list` is "find", or "side" for
+// the schedule page's short form. Each row can say again whether it fits (refreshRows in schedule.js).
+function sectionItems(secs, list) {
+  const items = [], short = list === "side";
+  let head = null, course = null;
+  resultRows[list] = secs.map((s) => {
+    if (s.course !== course) {
+      course = s.course;
+      head = el("li", { class: "course-head" }, el("span", { class: "course-code", text: s.course }), el("span", { class: "course-title", text: s.title || "" }),
+        ...(short ? [] : [udcLink(s), ...gradesParts(s.course)]));
+      items.push(head);
+    }
+    const plan = planParts(s, list), item = row(s, plan, short);
+    items.push(item);
+    return { s, head, item, update: plan.update };
+  });
+  return items;
 }
 
 function renderResults(data, query) {
-  const list = $("result-list");
+  const list = $("results-list");
   $("results").hidden = false;
   document.body.classList.add("has-results");
   showStale(data.stale, data.sections.length ? data.sections[0].checked : null);
   const secs = data.sections;
   const count = secs.length;
-  $("results-title").textContent = count ? `${count === 60 ? "First 60" : count} section${count === 1 ? "" : "s"}` : "No sections found";
   const open = secs.filter((s) => s.status === "open").length;
   const hint = $("results-hint");
   hint.replaceChildren();
   if (count) hint.append(el("span", { class: "readout num" }, el("span", { class: "dot", "aria-hidden": "true" }), `${open} open`), " Watch a full one to get a ticket.");
-  if (!count) {
-    list.replaceChildren(el("li", { class: "empty", text: `Nothing matches “${query}” for this term. Try a course like CMDA 2006, a subject like CS, or a 5-digit CRN.` }));
-    return;
-  }
-  const items = [];
-  let course = null;
-  for (const s of secs) {
-    if (s.course !== course) {
-      course = s.course;
-      items.push(el("li", { class: "course-head" }, el("span", { class: "course-code", text: s.course }), el("span", { class: "course-title", text: s.title || "" }), udcLink(s), ...gradesParts(s.course)));
-    }
-    items.push(row(s));
-  }
-  list.replaceChildren(...items);
+  list.replaceChildren(...sectionItems(secs, "find"));
+  if (!count) list.append(el("li", { class: "empty", text: noMatch(query) }));
+  refreshRows();
 }
+
+const noMatch = (query) => `Nothing matches “${query}” for this term. Try a course like CMDA 2006, a subject like CS, or a 5-digit CRN.`;
 
 function showStale(stale, newest) {
   const banner = $("stale");
@@ -751,7 +775,7 @@ async function search(event) {
     state.lastQuery = q;
     renderResults(r.data, q);
     announce($("results-title").textContent);
-    history.replaceState(null, "", `?q=${encodeURIComponent(q)}`);
+    history.replaceState(null, "", `?q=${encodeURIComponent(q)}${location.hash}`);
   } finally {
     btn.removeAttribute("aria-busy");
   }
@@ -768,14 +792,19 @@ async function start() {
   $("code-form").addEventListener("submit", confirmCode);
   $("email-again").addEventListener("click", anotherAddress);
   $("email-off").addEventListener("click", emailOff);
+  startWeek();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   const [config, health] = await Promise.all([api("/api/config"), api("/api/health")]);
   state.config = config.ok ? config.data : null;
+  if (config.ok) readWeek();
+  else week.error = config.data.error;
+  weekChanged();
   if (health.ok) { showStale(health.data.stale, health.data.newest_check); showCounter(health.data); }
   renderAlerts();
   await loadWatches();
+  refreshWeek();
   const q = new URLSearchParams(location.search).get("q");
   if (q) { $("q").value = q; $("search").requestSubmit(); }
 }
 
-start();
+document.addEventListener("DOMContentLoaded", start);  // after schedule.js, which loads last
