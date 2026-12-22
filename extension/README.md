@@ -1,6 +1,6 @@
 # Seatcast tab
 
-A Chrome extension that opens Virginia Tech's own grade page (University Data Commons) for a Seatcast course in a small window beside Seatcast. The live site doesn't depend on it.
+A Chrome extension that opens Virginia Tech's own grade page (University Data Commons) for a Seatcast course in its own window at the right of the screen. The live site doesn't depend on it.
 
 Not affiliated with or endorsed by Virginia Tech.
 

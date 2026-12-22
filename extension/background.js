@@ -1,4 +1,4 @@
-// Opens VT's UDC grade page in one narrow window docked at the right of the screen,
+// Opens VT's UDC grade page in one window docked at the right of the screen,
 // and reuses it for the next course. It only opens the page the student clicked:
 // it never loads, reads or sends grade data.
 // Its only network requests are to Seatcast's own API, for a course's sections and grade history.
@@ -35,7 +35,7 @@ const courseGrades = (course) => cached(`grades|${course}`, 1800000, async () =>
   const data = await seatcastJson("courses/" + encodeURIComponent(course) + "/grades");
   return { course, instructors: (data.instructors || []).map((i) => ({ key: i.key, terms: i.terms, gpa: i.gpa, dist: i.dist, rmp_url: i.rmp_url })) };
 });
-const WIDTH = 760; // narrower and VT's page hides its table behind the filters
+const WIDTH = 1044; // under 1024, VT's page opens with its filters over a blurred table
 
 let pending = Promise.resolve(); // one open at a time, so a double click can't make two windows
 
@@ -61,14 +61,15 @@ async function openGrades(url, screenSize) {
     } catch { /* the student closed it */ }
   }
   const w = screenSize || { left: 0, width: 1440, top: 0, height: 900 };
+  const width = Math.min(WIDTH, w.width);
   let win;
   try {
     win = await chrome.windows.create({
-      url, type: "popup", width: WIDTH, height: w.height,
-      left: Math.max(0, w.left + w.width - WIDTH), top: w.top,
+      url, type: "popup", width, height: w.height,
+      left: Math.max(0, w.left + w.width - width), top: w.top,
     });
   } catch {
-    win = await chrome.windows.create({ url, type: "popup", width: WIDTH }); // odd screen sizes: let Chrome place it
+    win = await chrome.windows.create({ url, type: "popup", width }); // odd screen sizes: let Chrome place it
   }
   await chrome.storage.session.set({ gradesWindow: win.id });
 }

@@ -83,7 +83,7 @@ Seatcast reads public pages only, with no login. It sends one request at a time,
 | Alerts | Web Push (VAPID) through a service worker, and email over SMTP |
 | Extension | Chrome Manifest V3, plain JavaScript |
 | Hosting | One free Oracle Cloud machine: Ubuntu, systemd, Caddy for https, daily backups to object storage, uptime alerts from Healthchecks.io |
-| Tests | 289 offline Python tests, using saved timetable pages, plus 40 for the schedule rules and 20 for the extension |
+| Tests | 289 offline Python tests, using saved timetable pages, plus 40 for the schedule rules and 22 for the extension |
 
 ## Run it yourself
 
