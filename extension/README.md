@@ -18,9 +18,11 @@ Not affiliated with or endorsed by Virginia Tech.
 ## What it never does
 
 - Its only network requests are to Seatcast's own API, for a course's sections and grade history. It makes none to VT or Rate My Professors; the only traffic there is your browser opening the page you clicked.
-- Never reads grades, HokieSPA or Rate My Professors pages. On VT's grade page it reads only the address, to know which course is on screen; on Class Search, only the course code, CRN and professor in each result.
+- Never reads grades, HokieSPA or Rate My Professors pages. On VT's grade page it reads only the address, to know which course is on screen; on Class Search it scans the page for each result's course code, CRN and professor.
 - Doesn't frame VT's page or strip its headers (UDC forbids framing), and never loads pages in the background.
-- Stores only the courses and sections you watch or click and the professor names from Class Search, in Chrome's local storage. Permissions: `storage`, plus access to `seatcast.net` for its API.
+- Stores only the courses and sections you watch or click, professor names with their CRNs, and whether you left the tab open, in Chrome's local storage. Permissions: `storage`, plus access to `seatcast.net` for its API.
+
+See the [privacy policy](PRIVACY.md).
 
 ## Try it
 

@@ -174,6 +174,6 @@
     scan();
     loadSaved();
     globalThis.SeatcastPanel.mountTab({ crnsOnly: true,
-      foot: "Seatcast matches your saved CRNs on this page inside your browser. It saves only professor names, in your browser, and sends Seatcast only course codes." });
+      foot: "Seatcast matches your saved CRNs on this page inside your browser. It saves only CRNs with their professor names, in your browser, and sends Seatcast only course codes." });
   });
 })();
